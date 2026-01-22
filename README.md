@@ -1,6 +1,6 @@
 # cloud-test
 
-一个包含有趣小工具的 Python 项目集合 🎉
+一个包含有趣小工具的 Python 项目集合，适合学习和娱乐 🎉
 
 ## 项目内容
 
@@ -44,7 +44,7 @@ python fun_facts.py quote  # 显示名言
 
 ## 快速开始
 
-确保你已安装 Python 3.6+
+确保你已安装 Python 3.7 或更高版本
 
 ```bash
 # 运行 ASCII 艺术生成器
