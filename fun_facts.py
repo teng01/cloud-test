@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-有趣的事实生成器 - 随机展示一些有趣的知识
+有趣的事实生成器 - 随机展示一些有趣的知识和笑话
 """
 
 import random
@@ -107,7 +107,7 @@ def interactive_mode():
         choice = input("\n请输入选项 (0-4): ").strip()
         
         if choice == '0':
-            print("\n感谢使用！祝你今天过得愉快！🌟")
+            print("\n感谢使用！祝你编程愉快！🌟")
             break
         elif choice == '1':
             show_fun_fact()
