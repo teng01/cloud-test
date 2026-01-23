@@ -8,6 +8,7 @@ import random
 import time
 import sys
 from typing import List, Callable, Dict
+from utils import TerminalUtils, InputValidator
 
 
 class ContentData:
@@ -69,11 +70,6 @@ class DisplayFormatter:
     ANIMATION_DELAY = 0.02
     
     @staticmethod
-    def print_separator(char: str = "=") -> None:
-        """打印分隔线"""
-        print(char * DisplayFormatter.SEPARATOR_LENGTH)
-    
-    @staticmethod
     def print_with_animation(text: str, delay: float = None) -> None:
         """逐字符打印，产生打字机效果"""
         if delay is None:
@@ -86,14 +82,15 @@ class DisplayFormatter:
     @staticmethod
     def format_content(title: str, content: str, use_animation: bool = True) -> None:
         """格式化并显示内容"""
-        print("\n" + "=" * DisplayFormatter.SEPARATOR_LENGTH)
-        print(f"{title}:")
-        DisplayFormatter.print_separator()
+        print()
+        TerminalUtils.print_separator("=", DisplayFormatter.SEPARATOR_LENGTH, "cyan")
+        TerminalUtils.print_colored(f"{title}:", "yellow", bold=True)
+        TerminalUtils.print_separator("=", DisplayFormatter.SEPARATOR_LENGTH, "cyan")
         if use_animation:
             DisplayFormatter.print_with_animation(content)
         else:
             print(content)
-        DisplayFormatter.print_separator()
+        TerminalUtils.print_separator("=", DisplayFormatter.SEPARATOR_LENGTH, "cyan")
 
 
 class FunFactsGenerator:
@@ -147,25 +144,28 @@ class FunFactsGenerator:
     
     def print_banner(self) -> None:
         """打印欢迎横幅"""
-        print("\n" + "╔" + "═" * 48 + "╗")
-        print("║" + " " * 10 + "🎲 有趣的事实生成器 🎲" + " " * 10 + "║")
-        print("╚" + "═" * 48 + "╝")
+        print()
+        TerminalUtils.print_banner("🎲 有趣的事实生成器 🎲", width=50)
+        print()
     
     def interactive_mode(self) -> None:
         """交互模式"""
         self.print_banner()
         while True:
-            print("\n" + "-" * DisplayFormatter.SEPARATOR_LENGTH)
-            print("请选择:")
+            print()
+            TerminalUtils.print_separator("-", DisplayFormatter.SEPARATOR_LENGTH, "cyan")
+            TerminalUtils.print_colored("请选择:", "yellow", bold=True)
             for option in self.menu_options:
-                print(f"{option['key']}. {option['label']}")
-            print("0. 退出")
-            print("-" * DisplayFormatter.SEPARATOR_LENGTH)
+                print(f"  {option['key']}. {option['label']}")
+            TerminalUtils.print_colored("  0. 退出", "red")
+            TerminalUtils.print_separator("-", DisplayFormatter.SEPARATOR_LENGTH, "cyan")
             
-            choice = input("\n请输入选项 (0-4): ").strip()
+            choice = TerminalUtils.safe_input("\n请输入选项 (0-4): ").strip()
             
             if choice == '0':
-                print("\n感谢使用！祝你今天过得愉快！🌟")
+                print()
+                TerminalUtils.print_colored("感谢使用！祝你今天过得愉快！🌟", "green", bold=True)
+                print()
                 break
             
             # 查找并执行对应的操作
@@ -173,7 +173,7 @@ class FunFactsGenerator:
             if option:
                 option['action']()
             else:
-                print("无效选项，请重试！")
+                TerminalUtils.print_colored("无效选项，请重试！", "red")
     
     def handle_command(self, command: str) -> bool:
         """处理命令行命令，返回是否成功执行"""

@@ -9,21 +9,7 @@ import time
 import random
 import sys
 from typing import Dict, List, Optional
-
-
-class ANSIColors:
-    """ANSI 颜色代码常量"""
-    RED = '\033[91m'
-    GREEN = '\033[92m'
-    YELLOW = '\033[93m'
-    BLUE = '\033[94m'
-    MAGENTA = '\033[95m'
-    CYAN = '\033[96m'
-    RESET = '\033[0m'
-    
-    # 光标控制
-    CURSOR_UP_15 = '\033[15A'
-    CURSOR_DOWN_15 = '\033[15B'
+from utils import ANSIColors, TerminalUtils, InputValidator
 
 
 class ASCIIArtGenerator:
@@ -97,6 +83,34 @@ class ASCIIArtGenerator:
                 "  > ^ <  ",
                 " /     \\ ",
                 "|       |"
+            ],
+            'dog': [
+                "    __",
+                "   (__)",
+                "  (____)",
+                " (______)",
+                "  |    |"
+            ],
+            'fish': [
+                "    ><((('>",
+                "   ><((('>",
+                "  ><((('>"
+            ],
+            'house': [
+                "    /\\",
+                "   /  \\",
+                "  /____\\",
+                " |      |",
+                " |      |",
+                " |______|"
+            ],
+            'diamond': [
+                "    /\\",
+                "   /  \\",
+                "  /    \\",
+                " \\    /",
+                "  \\  /",
+                "   \\/"
             ]
         }
     
@@ -109,6 +123,10 @@ class ASCIIArtGenerator:
             'rocket': lambda: self.print_pattern('rocket'),
             'tree': lambda: self.print_pattern('tree'),
             'cat': lambda: self.print_pattern('cat'),
+            'dog': lambda: self.print_pattern('dog'),
+            'fish': lambda: self.print_pattern('fish'),
+            'house': lambda: self.print_pattern('house'),
+            'diamond': lambda: self.print_pattern('diamond'),
             'rain': lambda: self.animate_rain(5),
             'spinner': lambda: self.animate_spinner("加载中", 3),
             'matrix': lambda: self.matrix_effect(5),
@@ -124,11 +142,16 @@ class ASCIIArtGenerator:
             {'key': '4', 'label': '显示火箭图案 🚀', 'action': lambda: self.print_pattern('rocket')},
             {'key': '5', 'label': '显示树形图案 🌲', 'action': lambda: self.print_pattern('tree')},
             {'key': '6', 'label': '显示猫咪图案 🐱', 'action': lambda: self.print_pattern('cat')},
-            {'key': '7', 'label': '下雨动画 🌧️', 'action': lambda: self.animate_rain(3)},
-            {'key': '8', 'label': '旋转加载动画 ⏳', 'action': lambda: self.animate_spinner("正在处理", 2)},
-            {'key': '9', 'label': '彩色文字效果 🌈', 'action': self._handle_colorful_text_input},
-            {'key': '10', 'label': '矩阵效果 💚', 'action': lambda: self.matrix_effect(3)},
-            {'key': '11', 'label': '随机图案 🎲', 'action': self._handle_random_pattern},
+            {'key': '7', 'label': '显示小狗图案 🐶', 'action': lambda: self.print_pattern('dog')},
+            {'key': '8', 'label': '显示小鱼图案 🐟', 'action': lambda: self.print_pattern('fish')},
+            {'key': '9', 'label': '显示房子图案 🏠', 'action': lambda: self.print_pattern('house')},
+            {'key': '10', 'label': '显示钻石图案 💎', 'action': lambda: self.print_pattern('diamond')},
+            {'key': '11', 'label': '下雨动画 🌧️', 'action': lambda: self.animate_rain(3)},
+            {'key': '12', 'label': '旋转加载动画 ⏳', 'action': lambda: self.animate_spinner("正在处理", 2)},
+            {'key': '13', 'label': '彩色文字效果 🌈', 'action': self._handle_colorful_text_input},
+            {'key': '14', 'label': '矩阵效果 💚', 'action': lambda: self.matrix_effect(3)},
+            {'key': '15', 'label': '随机图案 🎲', 'action': self._handle_random_pattern},
+            {'key': 'c', 'label': '清屏 🧹', 'action': self._handle_clear_screen},
         ]
     
     def _handle_color_command(self):
@@ -138,8 +161,17 @@ class ASCIIArtGenerator:
     
     def _handle_colorful_text_input(self):
         """处理交互式彩色文字输入"""
-        text = input("请输入要显示的文本: ")
-        self.print_colorful_text(text)
+        text = TerminalUtils.safe_input("请输入要显示的文本: ")
+        if text:
+            self.print_colorful_text(text)
+        else:
+            TerminalUtils.print_colored("输入为空，使用默认文本", "yellow")
+            self.print_colorful_text("Hello World!")
+    
+    def _handle_clear_screen(self):
+        """处理清屏操作"""
+        TerminalUtils.clear_screen()
+        self.print_banner()
     
     def _handle_random_pattern(self):
         """处理随机图案显示"""
@@ -150,10 +182,11 @@ class ASCIIArtGenerator:
     def print_pattern(self, pattern_name: str) -> None:
         """打印指定的图案"""
         if pattern_name in self.patterns:
+            TerminalUtils.print_colored(f"\n图案: {pattern_name}", "cyan", bold=True)
             print("\n".join(self.patterns[pattern_name]))
         else:
-            print(f"未知图案: {pattern_name}")
-            print(f"可用图案: {', '.join(self.patterns.keys())}")
+            TerminalUtils.print_colored(f"未知图案: {pattern_name}", "red")
+            TerminalUtils.print_colored(f"可用图案: {', '.join(self.patterns.keys())}", "yellow")
     
     def animate_rain(self, duration: int = 5) -> None:
         """下雨动画效果"""
@@ -188,21 +221,20 @@ class ASCIIArtGenerator:
     
     def print_colorful_text(self, text: str) -> None:
         """打印彩色文本（使用 ANSI 颜色代码）"""
-        colors = {
+        color_list = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan']
+        color_map = {
             'red': ANSIColors.RED,
             'green': ANSIColors.GREEN,
             'yellow': ANSIColors.YELLOW,
             'blue': ANSIColors.BLUE,
             'magenta': ANSIColors.MAGENTA,
             'cyan': ANSIColors.CYAN,
-            'reset': ANSIColors.RESET
         }
-        color_list = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan']
         result = ""
         for i, char in enumerate(text):
             if char != ' ':
-                color = colors[color_list[i % len(color_list)]]
-                result += f"{color}{char}{colors['reset']}"
+                color_name = color_list[i % len(color_list)]
+                result += f"{color_map[color_name]}{char}{ANSIColors.RESET}"
             else:
                 result += char
         print(result)
@@ -225,37 +257,38 @@ class ASCIIArtGenerator:
     
     def print_banner(self) -> None:
         """打印欢迎横幅"""
-        banner = """
-╔═══════════════════════════════════════╗
-║   🎨 ASCII 艺术生成器 🎨              ║
-║   有趣的小工具集合                     ║
-╚═══════════════════════════════════════╝
-        """
-        print(banner)
+        TerminalUtils.print_banner("🎨 ASCII 艺术生成器 🎨", width=50)
+        TerminalUtils.print_colored("   有趣的小工具集合", "cyan", bold=True)
+        print()
     
     def interactive_menu(self) -> None:
         """交互式菜单"""
         self.print_banner()
         while True:
-            print("\n" + "="*40)
-            print("请选择功能:")
+            print()
+            TerminalUtils.print_separator("=", 50, "cyan")
+            TerminalUtils.print_colored("请选择功能:", "yellow", bold=True)
             for option in self.menu_options:
-                print(f"{option['key']}. {option['label']}")
-            print("0. 退出")
-            print("="*40)
+                print(f"  {option['key']}. {option['label']}")
+            TerminalUtils.print_colored("  0. 退出", "red")
+            TerminalUtils.print_separator("=", 50, "cyan")
             
-            choice = input("\n请输入选项: ").strip()
+            choice = TerminalUtils.safe_input("\n请输入选项: ").strip().lower()
             
             if choice == '0':
-                print("\n感谢使用！再见！👋")
+                print()
+                TerminalUtils.print_colored("感谢使用！再见！👋", "green", bold=True)
+                print()
                 break
             
             # 查找并执行对应的操作
-            option = next((opt for opt in self.menu_options if opt['key'] == choice), None)
+            option = next((opt for opt in self.menu_options if opt['key'].lower() == choice), None)
             if option:
+                print()
                 option['action']()
+                print()
             else:
-                print("无效选项，请重试！")
+                TerminalUtils.print_colored("无效选项，请重试！", "red")
     
     def handle_command(self, command: str) -> bool:
         """处理命令行命令，返回是否成功执行"""
