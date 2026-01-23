@@ -43,6 +43,21 @@ class ASCIIArtGenerator:
                 "  |    |  ",
                 " /|    |\\ ",
                 "/ |    | \\"
+            ],
+            'tree': [
+                "    ▲    ",
+                "   ▲▲▲   ",
+                "  ▲▲▲▲▲  ",
+                " ▲▲▲▲▲▲▲ ",
+                "    ||    ",
+                "    ||    "
+            ],
+            'cat': [
+                "  /\\_/\\  ",
+                " ( o.o ) ",
+                "  > ^ <  ",
+                " /     \\ ",
+                "|       |"
             ]
         }
     
@@ -138,15 +153,17 @@ class ASCIIArtGenerator:
             print("2. 显示星星图案 ⭐")
             print("3. 显示笑脸图案 😊")
             print("4. 显示火箭图案 🚀")
-            print("5. 下雨动画 🌧️")
-            print("6. 旋转加载动画 ⏳")
-            print("7. 彩色文字效果 🌈")
-            print("8. 矩阵效果 💚")
-            print("9. 随机图案 🎲")
+            print("5. 显示树形图案 🌲")
+            print("6. 显示猫咪图案 🐱")
+            print("7. 下雨动画 🌧️")
+            print("8. 旋转加载动画 ⏳")
+            print("9. 彩色文字效果 🌈")
+            print("10. 矩阵效果 💚")
+            print("11. 随机图案 🎲")
             print("0. 退出")
             print("="*40)
             
-            choice = input("\n请输入选项 (0-9): ").strip()
+            choice = input("\n请输入选项 (0-11): ").strip()
             
             if choice == '0':
                 print("\n感谢使用！再见！👋")
@@ -160,15 +177,19 @@ class ASCIIArtGenerator:
             elif choice == '4':
                 self.print_pattern('rocket')
             elif choice == '5':
-                self.animate_rain(3)
+                self.print_pattern('tree')
             elif choice == '6':
-                self.animate_spinner("正在处理", 2)
+                self.print_pattern('cat')
             elif choice == '7':
+                self.animate_rain(3)
+            elif choice == '8':
+                self.animate_spinner("正在处理", 2)
+            elif choice == '9':
                 text = input("请输入要显示的文本: ")
                 self.print_colorful_text(text)
-            elif choice == '8':
+            elif choice == '10':
                 self.matrix_effect(3)
-            elif choice == '9':
+            elif choice == '11':
                 pattern = random.choice(list(self.patterns.keys()))
                 print(f"\n随机图案: {pattern}")
                 self.print_pattern(pattern)
@@ -190,6 +211,10 @@ def main():
             generator.print_pattern('smiley')
         elif command == 'rocket':
             generator.print_pattern('rocket')
+        elif command == 'tree':
+            generator.print_pattern('tree')
+        elif command == 'cat':
+            generator.print_pattern('cat')
         elif command == 'rain':
             generator.animate_rain(5)
         elif command == 'spinner':
@@ -201,7 +226,7 @@ def main():
             generator.print_colorful_text(text)
         else:
             print(f"未知命令: {command}")
-            print("可用命令: heart, star, smiley, rocket, rain, spinner, matrix, color")
+            print("可用命令: heart, star, smiley, rocket, tree, cat, rain, spinner, matrix, color")
     else:
         # 否则进入交互式菜单
         generator.interactive_menu()
