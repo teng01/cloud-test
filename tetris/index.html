@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>七色俄罗斯方块</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>七色俄罗斯方块</h1>
+
+<div id="game-wrapper">
+  <div id="left-panel">
+    <div class="panel-box">
+      <label>分数</label>
+      <div class="value" id="score-display">0</div>
+    </div>
+    <div class="panel-box">
+      <label>等级</label>
+      <div class="value" id="level-display">1</div>
+    </div>
+    <div class="panel-box">
+      <label>消行</label>
+      <div class="value" id="lines-display">0</div>
+    </div>
+    <div class="panel-box">
+      <label>下一个</label>
+      <canvas id="next-canvas" width="60" height="60"></canvas>
+    </div>
+  </div>
+
+  <canvas id="board-canvas"></canvas>
+</div>
+
+<div id="controls">
+  <div class="btn" id="btn-rotate">↻</div>
+  <div class="btn" id="btn-left">◀</div>
+  <div class="btn" id="btn-right">▶</div>
+  <div class="btn" id="btn-down">▼</div>
+  <div class="btn" id="btn-drop">⬇ 直落</div>
+</div>
+
+<div id="overlay">
+  <h2 id="overlay-title">七色俄罗斯方块</h2>
+  <p>使用按钮或键盘操控方块</p>
+  <div class="score-display" id="final-score"></div>
+  <button id="start-btn">开始游戏</button>
+</div>
+
+<script src="constants.js"></script>
+<script src="board.js"></script>
+<script src="piece.js"></script>
+<script src="renderer.js"></script>
+<script src="controls.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
