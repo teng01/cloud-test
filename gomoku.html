@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#c8a46e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>五子棋</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: #c8a46e;
+    }
+
+    body {
+      font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "WenQuanYi Micro Hei", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px;
+      gap: 6px;
+    }
+
+    #header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    #header h1 {
+      font-size: clamp(18px, 5vw, 26px);
+      color: #3d1f00;
+      font-weight: 700;
+      letter-spacing: 4px;
+      text-shadow: 0 1px 2px rgba(255,255,255,0.3);
+    }
+
+    #stone-indicator {
+      width: clamp(20px, 5vw, 28px);
+      height: clamp(20px, 5vw, 28px);
+      border-radius: 50%;
+      border: 2px solid rgba(0,0,0,0.3);
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+
+    #status-bar {
+      font-size: clamp(13px, 3.5vw, 17px);
+      color: #3d1f00;
+      background: rgba(255, 255, 255, 0.55);
+      backdrop-filter: blur(4px);
+      padding: 6px 18px;
+      border-radius: 20px;
+      font-weight: 600;
+      flex-shrink: 0;
+      text-align: center;
+      min-width: 140px;
+    }
+
+    #board-wrapper {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #board-inner {
+      width: min(100%, calc(100vh - 170px));
+      aspect-ratio: 1 / 1;
+      position: relative;
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+
+    #board {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: pointer;
+    }
+
+    #controls {
+      display: flex;
+      gap: 10px;
+      flex-shrink: 0;
+      width: 100%;
+      justify-content: center;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    button {
+      font-family: inherit;
+      font-size: clamp(13px, 3.5vw, 15px);
+      font-weight: 600;
+      padding: 10px 20px;
+      border-radius: 12px;
+      border: none;
+      min-height: 44px;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.1s;
+      -webkit-tap-highlight-color: transparent;
+      color: #fff;
+      letter-spacing: 1px;
+    }
+
+    button:active {
+      transform: scale(0.95);
+      opacity: 0.85;
+    }
+
+    #btn-restart {
+      background: #c0392b;
+    }
+
+    #btn-mode {
+      background: #2980b9;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      body { background: #7a5230; }
+      #header h1 { color: #f5deb3; }
+      #status-bar { background: rgba(0,0,0,0.45); color: #f5deb3; }
+    }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <div id="stone-indicator"></div>
+    <h1>五子棋</h1>
+  </div>
+
+  <div id="status-bar">黑棋落子</div>
+
+  <div id="board-wrapper">
+    <div id="board-inner">
+      <canvas id="board"></canvas>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button id="btn-restart">重新开始</button>
+    <button id="btn-mode">人机对战</button>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ─── Constants ────────────────────────────────────────────────────────────
+    const BOARD_SIZE = 15;
+    const EMPTY = 0, BLACK = 1, WHITE = 2;
+    const WIN_COUNT = 5;
+    const DIRECTIONS = [[0, 1], [1, 0], [1, 1], [1, -1]];
+    // Standard star points (0-indexed)
+    const STAR_POINTS = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
+
+    const STRINGS = {
+      blackTurn:  '黑棋落子',
+      whiteTurn:  '白棋落子',
+      blackWins:  '黑棋获胜！',
+      whiteWins:  '白棋获胜！',
+      draw:       '平局！',
+      vsHuman:    '双人对战',
+      vsAI:       '人机对战',
+      aiThinking: 'AI 思考中...',
+    };
+
+    // AI score table
+    const SCORES = {
+      five:        1000000,
+      openFour:    100000,
+      blockedFour: 10000,
+      openThree:   5000,
+      blockedThree: 500,
+      openTwo:     100,
+      blockedTwo:  10,
+    };
+
+    // ─── State ────────────────────────────────────────────────────────────────
+    const state = {
+      board: [],
+      currentPlayer: BLACK,
+      gameOver: false,
+      winner: null,
+      winLine: null,
+      vsAI: false,
+      aiColor: WHITE,
+      ctx: null,
+      cssSize: 0,
+    };
+
+    // ─── DOM refs ─────────────────────────────────────────────────────────────
+    const canvas      = document.getElementById('board');
+    const boardInner  = document.getElementById('board-inner');
+    const statusBar   = document.getElementById('status-bar');
+    const stoneInd    = document.getElementById('stone-indicator');
+    const btnRestart  = document.getElementById('btn-restart');
+    const btnMode     = document.getElementById('btn-mode');
+
+    // ─── Board helpers ────────────────────────────────────────────────────────
+    function initBoard() {
+      state.board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(EMPTY));
+      state.currentPlayer = BLACK;
+      state.gameOver = false;
+      state.winner = null;
+      state.winLine = null;
+    }
+
+    function inBounds(r, c) {
+      return r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE;
+    }
+
+    function getCellSize(cssSize) {
+      return cssSize / (BOARD_SIZE + 1);
+    }
+
+    function toPixel(r, c, cell) {
+      return { x: cell + c * cell, y: cell + r * cell };
+    }
+
+    function toCell(px, py, cell) {
+      const c = Math.round((px - cell) / cell);
+      const r = Math.round((py - cell) / cell);
+      return { r, c };
+    }
+
+    // ─── Canvas setup ─────────────────────────────────────────────────────────
+    function setupCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const cssSize = boardInner.clientWidth;
+      state.cssSize = cssSize;
+
+      canvas.style.width  = cssSize + 'px';
+      canvas.style.height = cssSize + 'px';
+      canvas.width  = cssSize * dpr;
+      canvas.height = cssSize * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      state.ctx = ctx;
+    }
+
+    // ─── Rendering ────────────────────────────────────────────────────────────
+    function render() {
+      const { ctx, cssSize } = state;
+      if (!ctx || cssSize === 0) return;
+
+      ctx.clearRect(0, 0, cssSize, cssSize);
+      drawBackground(ctx, cssSize);
+      drawGrid(ctx, cssSize);
+      drawStarPoints(ctx, cssSize);
+      drawStones(ctx, cssSize);
+      if (state.winLine) drawWinLine(ctx, cssSize);
+    }
+
+    function drawBackground(ctx, cssSize) {
+      // Wood-texture gradient
+      const grad = ctx.createLinearGradient(0, 0, cssSize, cssSize);
+      grad.addColorStop(0,   '#e8c57a');
+      grad.addColorStop(0.5, '#d4a853');
+      grad.addColorStop(1,   '#c8963e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, cssSize, cssSize);
+    }
+
+    function drawGrid(ctx, cssSize) {
+      const cell = getCellSize(cssSize);
+      ctx.strokeStyle = '#7a5c2e';
+      ctx.lineWidth = Math.max(0.5, cssSize / 600);
+
+      for (let i = 0; i < BOARD_SIZE; i++) {
+        // Horizontal lines
+        const { x: x0, y: y0 } = toPixel(i, 0, cell);
+        const { x: x1, y: y1 } = toPixel(i, BOARD_SIZE - 1, cell);
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+
+        // Vertical lines
+        const { x: xa, y: ya } = toPixel(0, i, cell);
+        const { x: xb, y: yb } = toPixel(BOARD_SIZE - 1, i, cell);
+        ctx.beginPath();
+        ctx.moveTo(xa, ya);
+        ctx.lineTo(xb, yb);
+        ctx.stroke();
+      }
+    }
+
+    function drawStarPoints(ctx, cssSize) {
+      const cell = getCellSize(cssSize);
+      const r = Math.max(2, cell * 0.12);
+      ctx.fillStyle = '#7a5c2e';
+      for (const [row, col] of STAR_POINTS) {
+        const { x, y } = toPixel(row, col, cell);
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawStones(ctx, cssSize) {
+      const cell = getCellSize(cssSize);
+      const stoneR = cell * 0.46;
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          const v = state.board[r][c];
+          if (v === EMPTY) continue;
+          const { x, y } = toPixel(r, c, cell);
+          drawStone(ctx, x, y, stoneR, v);
+        }
+      }
+    }
+
+    function drawStone(ctx, x, y, radius, color) {
+      // Shadow
+      ctx.shadowColor = 'rgba(0,0,0,0.4)';
+      ctx.shadowBlur = radius * 0.5;
+      ctx.shadowOffsetX = radius * 0.1;
+      ctx.shadowOffsetY = radius * 0.15;
+
+      // Gradient for 3D look
+      const grad = ctx.createRadialGradient(
+        x - radius * 0.3, y - radius * 0.35, radius * 0.05,
+        x, y, radius
+      );
+      if (color === BLACK) {
+        grad.addColorStop(0, '#888');
+        grad.addColorStop(0.4, '#333');
+        grad.addColorStop(1, '#000');
+      } else {
+        grad.addColorStop(0, '#fff');
+        grad.addColorStop(0.5, '#e8e8e8');
+        grad.addColorStop(1, '#aaa');
+      }
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+
+      // Thin border
+      ctx.strokeStyle = color === BLACK ? 'rgba(0,0,0,0.8)' : 'rgba(150,150,150,0.6)';
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+    }
+
+    function drawWinLine(ctx, cssSize) {
+      const cell = getCellSize(cssSize);
+      const pts = state.winLine.map(({ r, c }) => toPixel(r, c, cell));
+
+      // Red line through winning stones
+      ctx.strokeStyle = 'rgba(220, 50, 50, 0.85)';
+      ctx.lineWidth = Math.max(2, cell * 0.12);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+
+      // Gold ring on each winning stone
+      const stoneR = cell * 0.46;
+      ctx.strokeStyle = 'gold';
+      ctx.lineWidth = Math.max(1.5, cell * 0.08);
+      for (const { x, y } of pts) {
+        ctx.beginPath();
+        ctx.arc(x, y, stoneR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // ─── Win detection ────────────────────────────────────────────────────────
+    function checkWin(board, r, c, player) {
+      for (const [dr, dc] of DIRECTIONS) {
+        const line = [{ r, c }];
+
+        for (let i = 1; i < BOARD_SIZE; i++) {
+          const nr = r + dr * i, nc = c + dc * i;
+          if (!inBounds(nr, nc) || board[nr][nc] !== player) break;
+          line.push({ r: nr, c: nc });
+        }
+        for (let i = 1; i < BOARD_SIZE; i++) {
+          const nr = r - dr * i, nc = c - dc * i;
+          if (!inBounds(nr, nc) || board[nr][nc] !== player) break;
+          line.unshift({ r: nr, c: nc });
+        }
+
+        if (line.length >= WIN_COUNT) {
+          // Return the 5 cells centered around the placed stone if possible
+          const idx = line.findIndex(p => p.r === r && p.c === c);
+          const start = Math.max(0, Math.min(idx - 2, line.length - WIN_COUNT));
+          return line.slice(start, start + WIN_COUNT);
+        }
+      }
+      return null;
+    }
+
+    function isBoardFull() {
+      return state.board.every(row => row.every(v => v !== EMPTY));
+    }
+
+    // ─── Game flow ────────────────────────────────────────────────────────────
+    function placeStone(r, c) {
+      if (state.gameOver) return;
+      if (!inBounds(r, c)) return;
+      if (state.board[r][c] !== EMPTY) return;
+
+      state.board[r][c] = state.currentPlayer;
+
+      const win = checkWin(state.board, r, c, state.currentPlayer);
+      if (win) {
+        state.gameOver = true;
+        state.winner = state.currentPlayer;
+        state.winLine = win;
+        updateStatus();
+        render();
+        return;
+      }
+
+      if (isBoardFull()) {
+        state.gameOver = true;
+        updateStatus();
+        render();
+        return;
+      }
+
+      state.currentPlayer = state.currentPlayer === BLACK ? WHITE : BLACK;
+      updateStatus();
+      render();
+
+      if (state.vsAI && !state.gameOver && state.currentPlayer === state.aiColor) {
+        statusBar.textContent = STRINGS.aiThinking;
+        setTimeout(aiMove, 60);
+      }
+    }
+
+    // ─── UI update ────────────────────────────────────────────────────────────
+    function updateStatus() {
+      if (state.gameOver) {
+        if (state.winner === BLACK)      statusBar.textContent = STRINGS.blackWins;
+        else if (state.winner === WHITE) statusBar.textContent = STRINGS.whiteWins;
+        else                             statusBar.textContent = STRINGS.draw;
+      } else {
+        statusBar.textContent = state.currentPlayer === BLACK
+          ? STRINGS.blackTurn : STRINGS.whiteTurn;
+      }
+
+      // Stone indicator dot
+      stoneInd.style.background = state.gameOver
+        ? 'transparent'
+        : (state.currentPlayer === BLACK
+          ? 'radial-gradient(circle at 35% 35%, #666, #000)'
+          : 'radial-gradient(circle at 35% 35%, #fff, #bbb)');
+      stoneInd.style.boxShadow = state.gameOver
+        ? 'none'
+        : '0 2px 6px rgba(0,0,0,0.4)';
+    }
+
+    // ─── Input handling ───────────────────────────────────────────────────────
+    canvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (state.gameOver) return;
+      if (state.vsAI && state.currentPlayer === state.aiColor) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const cssX = e.clientX - rect.left;
+      const cssY = e.clientY - rect.top;
+      const cell = getCellSize(rect.width);
+      const { r, c } = toCell(cssX, cssY, cell);
+      placeStone(r, c);
+    });
+
+    // ─── AI ───────────────────────────────────────────────────────────────────
+    function hasNeighbor(board, r, c, dist) {
+      for (let dr = -dist; dr <= dist; dr++) {
+        for (let dc = -dist; dc <= dist; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = r + dr, nc = c + dc;
+          if (inBounds(nr, nc) && board[nr][nc] !== EMPTY) return true;
+        }
+      }
+      return false;
+    }
+
+    function countLine(board, r, c, dr, dc, player) {
+      let count = 0;
+      let openEnds = 0;
+
+      // Forward
+      let blocked = false;
+      for (let i = 1; i <= 5; i++) {
+        const nr = r + dr * i, nc = c + dc * i;
+        if (!inBounds(nr, nc)) { blocked = true; break; }
+        if (board[nr][nc] === player) { count++; }
+        else if (board[nr][nc] === EMPTY) { openEnds++; break; }
+        else { blocked = true; break; }
+      }
+      if (!blocked && count < 5) {/* already counted openEnd */}
+
+      // Backward
+      blocked = false;
+      for (let i = 1; i <= 5; i++) {
+        const nr = r - dr * i, nc = c - dc * i;
+        if (!inBounds(nr, nc)) { blocked = true; break; }
+        if (board[nr][nc] === player) { count++; }
+        else if (board[nr][nc] === EMPTY) { openEnds++; break; }
+        else { blocked = true; break; }
+      }
+
+      return { count, openEnds };
+    }
+
+    function scoreForPattern(count, openEnds) {
+      if (count >= 4) return openEnds > 0 ? SCORES.five      : SCORES.blockedFour;
+      if (count === 3) return openEnds >= 2 ? SCORES.openFour  : openEnds === 1 ? SCORES.blockedFour : 0;
+      if (count === 2) return openEnds >= 2 ? SCORES.openThree : openEnds === 1 ? SCORES.blockedThree : 0;
+      if (count === 1) return openEnds >= 2 ? SCORES.openTwo   : openEnds === 1 ? SCORES.blockedTwo : 0;
+      return 0;
+    }
+
+    function evaluateCell(board, r, c, player) {
+      board[r][c] = player;
+      let score = 0;
+      for (const [dr, dc] of DIRECTIONS) {
+        const { count, openEnds } = countLine(board, r, c, dr, dc, player);
+        score += scoreForPattern(count, openEnds);
+      }
+      board[r][c] = EMPTY;
+      return score;
+    }
+
+    function aiMove() {
+      const board    = state.board;
+      const ai       = state.aiColor;
+      const opponent = ai === BLACK ? WHITE : BLACK;
+
+      // Check if any stone is on the board
+      const anyStone = board.some(row => row.some(v => v !== EMPTY));
+
+      if (!anyStone) {
+        placeStone(7, 7);
+        return;
+      }
+
+      let bestScore = -Infinity;
+      let bestR = -1, bestC = -1;
+
+      for (let r = 0; r < BOARD_SIZE; r++) {
+        for (let c = 0; c < BOARD_SIZE; c++) {
+          if (board[r][c] !== EMPTY) continue;
+          if (!hasNeighbor(board, r, c, 2)) continue;
+
+          const attackScore  = evaluateCell(board, r, c, ai);
+          const defendScore  = evaluateCell(board, r, c, opponent);
+
+          // Prioritize immediate win or blocking opponent win
+          const score = attackScore * 1.1 + defendScore;
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestR = r;
+            bestC = c;
+          }
+        }
+      }
+
+      if (bestR === -1) {
+        // Fallback: pick any empty cell near center
+        for (let d = 0; d < BOARD_SIZE; d++) {
+          for (let r = 7 - d; r <= 7 + d; r++) {
+            for (let c = 7 - d; c <= 7 + d; c++) {
+              if (inBounds(r, c) && board[r][c] === EMPTY) {
+                placeStone(r, c);
+                return;
+              }
+            }
+          }
+        }
+        return;
+      }
+
+      placeStone(bestR, bestC);
+    }
+
+    // ─── Controls ─────────────────────────────────────────────────────────────
+    btnRestart.addEventListener('click', () => {
+      initBoard();
+      updateStatus();
+      render();
+    });
+
+    btnMode.addEventListener('click', () => {
+      state.vsAI = !state.vsAI;
+      btnMode.textContent = state.vsAI ? STRINGS.vsHuman : STRINGS.vsAI;
+      initBoard();
+      updateStatus();
+      render();
+    });
+
+    // ─── Resize ───────────────────────────────────────────────────────────────
+    const resizeObserver = new ResizeObserver(() => {
+      setupCanvas();
+      render();
+    });
+    resizeObserver.observe(boardInner);
+
+    // ─── Init ─────────────────────────────────────────────────────────────────
+    setupCanvas();
+    initBoard();
+    updateStatus();
+    render();
+
+  })();
+  </script>
+</body>
+</html>
